@@ -216,31 +216,45 @@ public class LoginEncryptionUtils {
         // So the time doesn't accelerate while we're here
         session.resetTimeParameters();
 
-        GeyserConfig config = session.getGeyser().config();
-        boolean isPasswordAuthEnabled = config.java().isPasswordAuthentication();
+        GeyserConfig.JavaConfig javaConfig = session.getGeyser().config().java();
+        boolean showMojang = javaConfig.isPasswordAuthentication();
+        // Never hide the only remaining login method
+        boolean showMicrosoft = !showMojang || !javaConfig.hideMicrosoftLogin();
 
-        session.sendForm(
-                SimpleForm.builder()
-                        .translator(GeyserLocale::getPlayerLocaleString, session.locale())
-                        .title("geyser.auth.login.form.notice.title")
-                        .content("geyser.auth.login.form.notice.desc")
-                        .optionalButton("geyser.auth.login.form.notice.btn_login.mojang", isPasswordAuthEnabled)
-                        .button("geyser.auth.login.form.notice.btn_login.microsoft")
-                        .button("geyser.auth.login.form.notice.btn_disconnect")
-                        .closedOrInvalidResultHandler(() -> buildAndShowLoginWindow(session))
-                        .validResultHandler((response) -> {
-                            if (response.clickedButtonId() == 0){
-                                buildAndShowLoginDetailsWindow(session);
-                                return;
-                            }
+        // Button ids are assigned only to buttons that are actually added, so track them explicitly
+        // instead of assuming fixed positions.
+        int nextId = 0;
+        int mojangId = showMojang ? nextId++ : -1;
+        int microsoftId = showMicrosoft ? nextId++ : -1;
 
-                            if (response.clickedButtonId() == 1) {
-                                session.authenticateWithMicrosoftCode();
-                                return;
-                            }
+        SimpleForm.Builder form = SimpleForm.builder()
+                .translator(GeyserLocale::getPlayerLocaleString, session.locale())
+                .title("geyser.auth.login.form.notice.title")
+                .content("geyser.auth.login.form.notice.desc");
+        if (showMojang) {
+            form.button("geyser.auth.login.form.notice.btn_login.mojang");
+        }
+        if (showMicrosoft) {
+            form.button("geyser.auth.login.form.notice.btn_login.microsoft");
+        }
+        form.button("geyser.auth.login.form.notice.btn_disconnect");
 
-                            session.disconnect(GeyserLocale.getPlayerLocaleString("geyser.auth.login.form.disconnect", session.locale()));
-                        }));
+        session.sendForm(form
+                .closedOrInvalidResultHandler(() -> buildAndShowLoginWindow(session))
+                .validResultHandler((response) -> {
+                    int clicked = response.clickedButtonId();
+                    if (clicked == mojangId) {
+                        buildAndShowLoginDetailsWindow(session);
+                        return;
+                    }
+
+                    if (clicked == microsoftId) {
+                        session.authenticateWithMicrosoftCode();
+                        return;
+                    }
+
+                    session.disconnect(GeyserLocale.getPlayerLocaleString("geyser.auth.login.form.disconnect", session.locale()));
+                }));
     }
 
     /**
@@ -295,11 +309,20 @@ public class LoginEncryptionUtils {
                         .translator(GeyserLocale::getPlayerLocaleString, session.locale())
                         .title("geyser.auth.login.form.details.title")
                         .label("geyser.auth.login.form.details.desc")
-                        .input("geyser.auth.login.form.details.email", "account@qq.com", "")
-                        .input("geyser.auth.login.form.details.pass", "123456", "")
+                        .input("geyser.auth.login.form.details.email", "", "")
+                        .input("geyser.auth.login.form.details.pass", "", "")
                         .invalidResultHandler(() -> buildAndShowLoginDetailsWindow(session))
                         .closedResultHandler(() -> buildAndShowLoginWindow(session))
-                        .validResultHandler((response) -> session.authenticate(response.next(), response.next())));
+                        .validResultHandler((response) -> {
+                            String email = response.next();
+                            String password = response.next();
+                            if (email == null || email.isBlank() || password == null || password.isEmpty()) {
+                                // Don't start a login attempt without credentials; ask again
+                                buildAndShowLoginDetailsWindow(session);
+                                return;
+                            }
+                            session.authenticate(email.trim(), password);
+                        }));
     }
 
     /**

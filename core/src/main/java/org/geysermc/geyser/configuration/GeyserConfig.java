@@ -352,6 +352,13 @@ public interface GeyserConfig {
         @DefaultBoolean(true)
         boolean isPasswordAuthentication();
 
+        @Comment("""
+            Hide the "Log in with Microsoft" button from the Bedrock login screen, leaving only the email/password login.
+            Ignored (the Microsoft button is shown anyway) if password authentication is disabled,
+            since players would otherwise have no way to log in.""")
+        @DefaultBoolean(false)
+        boolean hideMicrosoftLogin();
+
         @Override
         @Exclude
         default String minecraftVersion() {

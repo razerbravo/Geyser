@@ -46,7 +46,6 @@ dependencies {
         exclude("com.google.code.gson", "gson")
     }
     api(libs.mcauthlib)
-    api(libs.minecraftauth)
     api(libs.mcprotocollib) {
         exclude("io.netty", "netty-all")
         exclude("net.raphimc", "MinecraftAuth")

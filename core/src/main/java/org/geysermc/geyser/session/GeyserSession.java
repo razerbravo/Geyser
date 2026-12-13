@@ -26,7 +26,6 @@
 package org.geysermc.geyser.session;
 
 import com.google.gson.JsonObject;
-//import com.github.steveice10.mc.auth.data.GameProfile;
 import com.github.steveice10.mc.auth.exception.request.InvalidCredentialsException;
 import com.github.steveice10.mc.auth.exception.request.RequestException;
 import com.github.steveice10.mc.auth.service.AuthenticationService;
@@ -1079,6 +1078,7 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
                     authenticationService.setUsername(username);
                     authenticationService.setPassword(password);
                     authenticationService.login();
+                    // Fully qualified: MCAuthLib's profile type, as opposed to the mcprotocollib GameProfile imported above
                     com.github.steveice10.mc.auth.data.GameProfile profile = authenticationService.getSelectedProfile();
                     if (profile == null) {
                         // Java account is offline
